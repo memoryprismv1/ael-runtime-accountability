@@ -4,13 +4,16 @@ import json
 import sqlite3
 from .config import now, VALID_USAGE_STATUSES, BRANCH_REUSE_STATUSES, ASSISTANT_ACTOR_ID
 from .ledger import append_event, _ensure_actor
+from .accountability import is_outside_participation
 
 def branch_statuses(con, account: str, project: str, chat: str) -> dict[str, str]:
     result: dict[str, str] = {}
-    rows = con.execute('''SELECT branch_id,event_type FROM events WHERE account_id=? AND project_id=? AND chat_id=?
+    rows = con.execute('''SELECT branch_id,event_type,accountability_json FROM events WHERE account_id=? AND project_id=? AND chat_id=?
       AND event_type IN ('branch.selected','branch.rejected','branch.completed') ORDER BY seq''',
       (account, project, chat)).fetchall()
     for row in rows:
+        if is_outside_participation(dict(row)):
+            continue
         target = row['branch_id']
         if not target:
             continue
@@ -111,10 +114,12 @@ def decide_branch(con, *, account='default', project: str, chat: str, branch_id:
 
 def branch_usage_statuses(con, account: str, project: str, chat: str) -> dict[str, str]:
     """Current use label for rejected alternatives, derived from append-only events."""
-    rows = con.execute("""SELECT branch_id,metadata_json FROM events WHERE account_id=? AND project_id=? AND chat_id=?
+    rows = con.execute("""SELECT branch_id,metadata_json,accountability_json FROM events WHERE account_id=? AND project_id=? AND chat_id=?
       AND event_type='branch.rejected' ORDER BY seq""", (account, project, chat)).fetchall()
     result = {}
     for row in rows:
+        if is_outside_participation(dict(row)):
+            continue
         if row['branch_id']:
             meta = json.loads(row['metadata_json'] or '{}')
             result[row['branch_id']] = meta.get('usage_status', 'not_pertinent_now')
