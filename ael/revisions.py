@@ -9,6 +9,7 @@ from typing import Any
 from .config import new_id, now, UNKNOWN_USER_ACTOR_ID, UNKNOWN_ACTOR_ID, ASSISTANT_ACTOR_ID, SYSTEM_ACTOR_ID
 from .ledger import _ensure_actor
 from .ledger import append_event
+from .accountability import _validate_authority_evidence
 from .context import hydrate_payload
 from .paths import read_workspace_artifact, WorkspaceArtifactError
 
@@ -211,6 +212,10 @@ def decide_revision(con, proposal_id: str, decision: str, *, note: str = '',
     """Apply an explicit decision. Acceptance binds to the immutable proposal hash."""
     if decision not in {'accept', 'reject'}:
         raise ValueError("decision must be 'accept' or 'reject'")
+    # Validate before the separate revision lifecycle write commits. Otherwise a
+    # malformed host receipt could leave the revision accepted/rejected without
+    # its matching canonical accountability event.
+    authority_evidence = _validate_authority_evidence(authority_evidence)
     proposal = _get_revision(con, proposal_id, account=account, project=project, chat=chat)
     state = _revision_state(con, proposal_id)
     if decision == 'accept':
