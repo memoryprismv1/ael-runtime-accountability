@@ -186,6 +186,22 @@ class AccountabilityTests(unittest.TestCase):
             actor_id=self.agent,
         )
 
+    def test_out_of_period_revision_decision_is_recorded_but_not_applied(self):
+        self._revision("rev-outside")
+        outsider = self.human("outsider-revision", "Lee")
+        result = runtime.decide_revision(self.con, "rev-outside", "accept", actor_id=outsider,
+                                         authority_evidence=EVIDENCE)
+        self.assertFalse(result["decision_applied"])
+        self.assertEqual(result["reason"], "outside_recorded_participation")
+        history = runtime.revision_history(self.con, "rev-outside")
+        self.assertEqual(history[-1]["event_type"], "revision.decision_attempted")
+        self.assertEqual(history[-1]["to_state"], "proposed")
+        event = [e for e in runtime.scope_events(self.con, self.account, self.project, self.chat)
+                 if e["event_type"] == "revision.accepted"][-1]
+        self.assertIn(runtime.FLAG_OUTSIDE_PARTICIPATION, runtime.event_flags(event))
+        with self.assertRaisesRegex(ValueError, "accepted"):
+            runtime.expand_revision(self.con, "rev-outside", artifact_version="v2", content="# Summary\\nNope")
+
     def test_malformed_revision_authority_evidence_does_not_commit_a_decision(self):
         self._revision("rev-bad-evidence")
         before_events = len(runtime.scope_events(self.con, self.account, self.project, self.chat))
