@@ -186,6 +186,16 @@ class AccountabilityTests(unittest.TestCase):
             actor_id=self.agent,
         )
 
+    def test_malformed_revision_authority_evidence_does_not_commit_a_decision(self):
+        self._revision("rev-bad-evidence")
+        before_events = len(runtime.scope_events(self.con, self.account, self.project, self.chat))
+        with self.assertRaisesRegex(ValueError, "authority_evidence"):
+            runtime.decide_revision(self.con, "rev-bad-evidence", "accept", actor_id=self.decider,
+                                    authority_evidence={"source": "host-sso"})
+        history = runtime.revision_history(self.con, "rev-bad-evidence")
+        self.assertEqual(history[-1]["to_state"], "proposed")
+        self.assertEqual(len(runtime.scope_events(self.con, self.account, self.project, self.chat)), before_events)
+
     def test_report_lists_decisions_flags_and_unratified_actions(self):
         self._revision("rev-owned")
         runtime.decide_revision(self.con, "rev-owned", "accept", actor_id=self.decider, authority_evidence=EVIDENCE)
