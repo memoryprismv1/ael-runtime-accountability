@@ -173,7 +173,9 @@ def hydrate_payload(con, *, account='default', project: str, chat: str, recent_a
     # in the ledger, but its branch row must not leak back into the prompt-facing
     # branch catalogue through this supporting-table projection.
     excluded_branch_ids = {e.get('branch_id') for e in payload['excluded_from_active_context']
-                           if e.get('event_type') == 'branch.proposed' and e.get('branch_id')}
+                           if e.get('event_type') == 'branch.proposed'
+                           and e.get('projection_status') == OUTSIDE_PARTICIPATION_PROJECTION_STATUS
+                           and e.get('branch_id')}
     payload['branches'] = [b for b in branch_rows if b['branch_id'] not in excluded_branch_ids]
     return payload
 
