@@ -19,12 +19,13 @@ AEL is primarily an **accountability mechanism**. It also gives the user more op
 - [x] CSV participant fixture demonstrating passive presence, distinct actors and re-entry. It is a deterministic attribution fixture, not a workflow manager.
 - [x] Canonical active-membership check for explicitly identified human/AI actors and branch proposal pre-write check (PR #32). This enforcement design is now under review; see below.
 - [x] Chat-scoped external context intervention records, version hashes and latest-version context projection.
+- [x] Phase 1 accountability (V2.9.0): decision events, named human owners, `unowned_decision` / `outside_recorded_participation` / `authority_evidence_missing` flags, decision audience, `unratified_action` report and `accountability` CLI. See [ACCOUNTABILITY.md](ACCOUNTABILITY.md).
 
 ## Current design work — accountability without workflow ownership
 
-- [ ] **Review active-membership rejection gate:** determine whether attempts outside a recorded participation period should be preserved and flagged rather than rejected before an accountability record exists. Do not extend this gate into a general permission system without an explicit design decision.
+- [x] **Review active-membership rejection gate:** resolved in V2.9.0. Out-of-period attempts are recorded and flagged `outside_recorded_participation`, not refused.
 - [ ] **Complete action receipts:** review supporting AEL operations (memory lifecycle, revision decisions, checkpoints and related actions) for actor, source, object/version, time and recorded authority. The goal is complete evidence, not workflow policing.
-- [ ] **Separate authority from membership:** preserve claimed/exercised authority and any host authorisation evidence as distinct facts. Do not build an organisation-wide approver/permission administration system into AEL.
+- [x] **Separate authority from membership:** V2.9.0 stores host `authority_evidence` separately from the claimed `authority` label and from membership. Do not build an organisation-wide approver/permission administration system into AEL.
 - [ ] **Controlled context reuse:** examine selective reuse of methods and lessons from similar projects without moving whole transcripts or exposing project-sensitive data.
 - [ ] **Provenance and applicability:** preserve origin, version/hash, conditions, sensitivity/reuse boundary, selection/review decision and whether/how an item affected new model input.
 - [ ] **Host boundary:** authentication, access permissions and protected resource retrieval belong to the host/organisation. AEL records origins, user choices and context actually used.

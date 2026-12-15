@@ -8,6 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import runtime
+from ael.ledger import _assert_actor_is_active
 
 
 class ParticipantLedgerTests(unittest.TestCase):
@@ -132,45 +133,61 @@ class ParticipantLedgerTests(unittest.TestCase):
                 actor_id="org:org-example:typo-user"
             )
 
-    def test_identified_actor_must_be_active_before_and_after_membership(self):
+    def test_actions_outside_participation_are_recorded_and_flagged_not_rejected(self):
+        """Phase 1: record, don't police. The attempt itself is accountability evidence."""
         person = self.register("timing-1", "Taylor")["participant_id"]
-        with self.assertRaisesRegex(ValueError, "not an active participant"):
-            runtime.append_event(
-                self.con, account=self.account, project=self.project, chat=self.chat,
-                event_type="user_message", provenance="user", content="Before joining",
-                actor_id=person,
-            )
-        with self.assertRaisesRegex(ValueError, "not an active participant"):
-            runtime.propose_branch(
-                self.con, account=self.account, project=self.project, chat=self.chat,
-                branch_id="prejoin-branch", label="Not allowed", tradeoff="Not allowed",
-                strategy_key="prejoin", actor_id=person,
-            )
-        self.assertEqual(self.con.execute(
-            "SELECT COUNT(*) FROM branches WHERE branch_id='prejoin-branch'"
-        ).fetchone()[0], 0)
+        before = runtime.append_event(
+            self.con, account=self.account, project=self.project, chat=self.chat,
+            event_type="user_message", provenance="user", content="Before joining",
+            actor_id=person,
+        )
+        self.assertIn(runtime.FLAG_OUTSIDE_PARTICIPATION, runtime.event_flags(before))
+        runtime.propose_branch(
+            self.con, account=self.account, project=self.project, chat=self.chat,
+            branch_id="prejoin-branch", label="Proposed before joining", tradeoff="Unknown",
+            strategy_key="prejoin", actor_id=person,
+        )
+        proposed = next(e for e in runtime.scope_events(self.con, self.account, self.project, self.chat)
+                        if e["event_type"] == "branch.proposed")
+        self.assertIn(runtime.FLAG_OUTSIDE_PARTICIPATION, runtime.event_flags(proposed))
         runtime.join_participant(
             self.con, account=self.account, project=self.project, chat=self.chat,
             participant_id=person, role="participant", actor_id=runtime.SYSTEM_ACTOR_ID,
         )
-        accepted = runtime.append_event(
+        during = runtime.append_event(
             self.con, account=self.account, project=self.project, chat=self.chat,
             event_type="user_message", provenance="user", content="While participating",
             actor_id=person,
         )
-        self.assertEqual(accepted["actor_id"], person)
+        self.assertEqual(runtime.event_flags(during), [])
+        self.assertEqual(runtime.event_accountability(during)["membership"], "active")
         runtime.leave_participant(
             self.con, account=self.account, project=self.project, chat=self.chat,
             participant_id=person, actor_id=runtime.SYSTEM_ACTOR_ID,
         )
+        after = runtime.append_event(
+            self.con, account=self.account, project=self.project, chat=self.chat,
+            event_type="user_message", provenance="user", content="After leaving",
+            actor_id=person,
+        )
+        self.assertIn(runtime.FLAG_OUTSIDE_PARTICIPATION, runtime.event_flags(after))
+        history = [e["content"] for e in runtime.scope_events(self.con, self.account, self.project, self.chat)]
+        self.assertIn("Before joining", history)
+        self.assertIn("After leaving", history)
+        # Retention is not use: out-of-period actions never steer the model.
+        projection = runtime.hydrate_payload(self.con, account=self.account, project=self.project, chat=self.chat)
+        active = [e["content"] for e in projection["active_events"]]
+        self.assertNotIn("Before joining", active)
+        self.assertNotIn("After leaving", active)
+        self.assertIn("While participating", active)
+        excluded = {e["content"]: e["projection_status"] for e in projection["excluded_from_active_context"]}
+        self.assertEqual(excluded["After leaving"], runtime.OUTSIDE_PARTICIPATION_PROJECTION_STATUS)
+        # The strict helper still exists for hosts that explicitly want refusal.
         with self.assertRaisesRegex(ValueError, "not an active participant"):
-            runtime.append_event(
+            _assert_actor_is_active(
                 self.con, account=self.account, project=self.project, chat=self.chat,
-                event_type="user_message", provenance="user", content="After leaving",
-                actor_id=person,
+                actor_id=person, event_type="user_message",
             )
-        self.assertFalse(any(e["content"] == "Before joining" or e["content"] == "After leaving"
-                             for e in runtime.scope_events(self.con, self.account, self.project, self.chat)))
 
     def test_scope_ledger_contains_participants_and_all_periods(self):
         member = self.register("observer-3", "Taylor")["participant_id"]

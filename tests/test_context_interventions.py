@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -85,18 +86,20 @@ class ContextInterventionTests(unittest.TestCase):
                               if e["event_type"] == "context.intervened"]), 1)
         self.assertEqual(second["actor_id"], self.manager)
 
-    def test_context_intervention_rejects_unjoined_actor_and_stale_base_hash(self):
+    def test_context_intervention_flags_unjoined_actor_and_rejects_stale_base_hash(self):
         outsider = runtime.register_participant(
             self.con, account=self.account, issuer="context-org", external_id="outsider-2",
             identity_source="organisation", participant_type="human", display_name="Alex",
         )["participant_id"]
-        with self.assertRaisesRegex(ValueError, "not an active participant"):
-            runtime.record_context_intervention(
-                self.con, account=self.account, project=self.project, chat=self.chat,
-                resource_id="shared-guide", resource_type="context_file", version="v1",
-                content="A change from outside the participant chain.", actor_id=outsider,
-                authority="user_direct",
-            )
+        attempt = runtime.record_context_intervention(
+            self.con, account=self.account, project=self.project, chat=self.chat,
+            resource_id="shared-guide", resource_type="context_file", version="v1",
+            content="A change from outside the participant chain.", actor_id=outsider,
+            authority="user_direct",
+        )
+        self.assertIn(runtime.FLAG_OUTSIDE_PARTICIPATION, runtime.event_flags(attempt))
+        input_after_attempt, _ = self.model_input()
+        self.assertNotIn("A change from outside the participant chain.", input_after_attempt["working_context"])
         first = runtime.record_context_intervention(
             self.con, account=self.account, project=self.project, chat=self.chat,
             resource_id="shared-guide", resource_type="context_file", version="v1",
@@ -109,8 +112,13 @@ class ContextInterventionTests(unittest.TestCase):
                 content="Concurrent update.", actor_id=self.manager, authority="user_direct",
                 expected_previous_sha256="stale-hash",
             )
-        self.assertEqual(len([e for e in runtime.scope_events(self.con, self.account, self.project, self.chat)
-                              if e["event_type"] == "context.intervened"]), 1)
+        interventions = [e for e in runtime.scope_events(self.con, self.account, self.project, self.chat)
+                         if e["event_type"] == "context.intervened"]
+        # The outsider's attempt is retained and flagged; the stale write is still refused.
+        self.assertEqual(len(interventions), 2)
+        self.assertEqual(len([e for e in interventions if not runtime.is_outside_participation(e)]), 1)
+        self.assertEqual(first["actor_id"], self.manager)
+        self.assertIsNone(json.loads(first["metadata_json"])["previous_version"])
 
 
 if __name__ == "__main__":

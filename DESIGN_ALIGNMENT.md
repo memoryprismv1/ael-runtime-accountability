@@ -1,6 +1,6 @@
 # AEL Runtime — Design Alignment and Implementation Status
 
-**Current status:** V2.8.1 local prototype. The interactive shell uses a stable per-user data directory outside the versioned package folder by default. It implements and tests selected runtime primitives; it is not a complete AEL runtime or production specification.
+**Current status:** V2.9.0 local prototype with Phase 1 accountability (see `ACCOUNTABILITY.md`). The interactive shell uses a stable per-user data directory outside the versioned package folder by default. It implements and tests selected runtime primitives; it is not a complete AEL runtime or production specification.
 
 **Controlling sources:** the user's five-page AEL reading sequence, `AEL Runtime Accountability — V1`, the technical Design Notes, and the V1 Evidence Pack. Those sources remain authoritative.
 
@@ -40,6 +40,7 @@
 | 10 — Delta-First Delivery | Immutable proposal, changed-scope preview, explicit accept/reject, reset/replan, pinned base hash, post-expansion textual-scope conformance record, fail-closed release status. | UI, automatic delta generation, semantic conformance verification and integration with real artifact editor. |
 | 11 — Cheap Pre-Filter | Not implemented. | Empirical comparison on false positives/negatives before choosing a method. |
 | Context budget | Protected user content is verbatim; protected overflow fails closed; optional events are whole-record inclusion/omission. | Exact model tokenizer and context-window setting for each chosen model. |
+| Accountability binding (Phase 1) | Every canonical event assessed at write time: decision events, named human owner (actor or on-behalf-of), audience snapshot, host authority evidence, flags for unowned decisions, out-of-period actions and missing evidence; report of unratified delegated actions. | Decision briefs and presented-information receipts (Phase 2); hash chain and anchor (Phase 3); memory-review decisions in `memory_events` not yet assessed. |
 | Model connection | Loopback-only Ollama adapter plus interactive multi-turn shell; model-status check; uses allowlisted input, records request/response, excludes `:cloud` models, refuses remote hosts, no API token. | Ollama and a local model were not installed here, so actual inference/performance remains untested. No ChatGPT/Claude web integration. |
 
 ## Mechanism 10: verification boundary
@@ -54,4 +55,4 @@ This catches out-of-scope textual changes; it cannot establish that the new text
 
 ## Validation status
 
-**57 unit tests pass**, `runtime.py` compiles, and the end-to-end CLI + interactive shell bridge tests passed against a mocked local Ollama API. This confirms request construction, ledger writes, response/audit separation and the no-token boundary under the tested conditions. It does **not** prove real local model inference or that every mechanism in AEL is complete. See `TEST_REPORT.md`.
+**105 unit tests pass** (local run, 7 December 2026, Python 3.13), `runtime.py` compiles, and the end-to-end CLI + interactive shell bridge tests passed against a mocked local Ollama API. This confirms request construction, ledger writes, response/audit separation and the no-token boundary under the tested conditions. It does **not** prove real local model inference or that every mechanism in AEL is complete. See `TEST_REPORT.md`.

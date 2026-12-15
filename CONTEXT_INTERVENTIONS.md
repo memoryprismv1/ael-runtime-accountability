@@ -50,7 +50,7 @@ record = runtime.record_context_intervention(
 )
 ```
 
-An identified human or AI actor must be an active participant in the chat (or in the matching workflow when the event is workflow-scoped). Explicit system/service actors follow their separate runtime path. Participation is not proof of approval permission: the `authority` value is recorded separately, and AEL does not yet implement a role/capability policy that independently grants approval rights.
+An identified human or AI actor is expected to be an active participant in the chat (or in the matching workflow when the event is workflow-scoped). Since V2.9.0 a change from outside the recorded participation history is recorded and flagged `outside_recorded_participation`; it stays in history but does not become the active version or advance the version chain. Explicit system/service actors follow their separate runtime path. Hosts may pass `authority_evidence` to record their own proof of authority. Participation is not proof of approval permission: the `authority` value is recorded separately, and AEL does not yet implement a role/capability policy that independently grants approval rights.
 
 ## Current boundary
 

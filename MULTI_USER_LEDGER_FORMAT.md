@@ -169,11 +169,11 @@ Where an older event has no actor identity, the migration uses an explicit unatt
 
 New multi-user integrations should always supply the authenticated participant ID. The fallbacks are compatibility markers, not acceptable substitutes for identity-aware production workflows.
 
-## Current action gate — implementation, not a definition of AEL's role
+## Out-of-period actions — recorded and flagged (V2.9.0)
 
-PR [#32](https://github.com/memoryprismv1/ael-runtime-accountability/pull/32) added a runtime check: explicitly identified human/AI actors need an active participation period to append a canonical event, and branch proposal checks membership before writing branch state. Reserved compatibility and system/service identities are exceptions.
+PR [#32](https://github.com/memoryprismv1/ael-runtime-accountability/pull/32) added a runtime check that refused canonical events from explicitly identified human/AI actors outside an active participation period, and refused branch proposals before writing branch state.
 
-This check is now under design review. AEL's purpose is accountability, not workflow control. An attempted action outside the recorded participation period may itself be important evidence. A rejection gate that records nothing could hide the attempt. Revisit whether to preserve an attributed attempt and flag its relationship to the recorded membership history rather than refusing to record it. The merged code has not yet been changed.
+Since V2.9.0 (Phase 1) that refusal is replaced. AEL's purpose is accountability, not workflow control, and an attempted action outside the recorded participation period is itself evidence. The event is now written, attributed and flagged `outside_recorded_participation` in its `accountability_json`. It stays in history but is excluded from the active model context. Reserved compatibility and system/service identities are exempt, as before. Unregistered actor IDs are still refused, because a typo cannot be attributed to anyone. See [ACCOUNTABILITY.md](ACCOUNTABILITY.md).
 
 Membership, action and authority are separate facts. Presence does not grant approval rights; a role label such as `approver` is not proof of permission. AEL should preserve any recorded/claimed authority and relevant host evidence, not become the organisation's permission-administration system.
 
@@ -181,7 +181,7 @@ The same accountability principle applies to supporting operations: memory, revi
 
 ## Current limits
 
-- The runtime's active-membership gate is implemented but under design review; see the preceding section and [AEL_SCOPE_AND_CONTEXT_REUSE.md](AEL_SCOPE_AND_CONTEXT_REUSE.md).
+- Out-of-period actions are recorded and flagged, not refused; whether they were permitted remains the host's decision. See [ACCOUNTABILITY.md](ACCOUNTABILITY.md).
 
 - AEL stores the identity references and membership intervals; the host application is responsible for authenticating identities and supplying trustworthy IDs.
 - A participation interval establishes membership in the chain, not message-level delivery, reading, or comprehension.

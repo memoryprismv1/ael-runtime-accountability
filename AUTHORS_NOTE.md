@@ -1,6 +1,6 @@
 # Author’s Note: Origin, Provenance, and Status
 
-AEL did not originate in artificial intelligence research or software engineering. It grew out of my work on biological and social systems, beginning with observations and questions prompted by Punch, an abandoned Japanese macaque infant attempting to find his place in a troop after a disrupted early social-learning history. I became interested in how social animals learn to anticipate consequences, how groups tolerate and correct developing members, and how anticipated enforcement shapes behaviour. AEL developed from that line of inquiry. Only later did I recognize that AI systems might need ideas from this work.
+AEL did not originate in artificial intelligence research or software engineering. It grew out of my work on biological and social systems, beginning with observations and questions prompted by Punch, an abandoned Japanese macaque infant attempting to find his place in a troop after a disrupted early social-learning history (RIP). I became interested in how social animals learn to anticipate consequences, how groups tolerate and correct developing members, and how anticipated enforcement shapes behaviour. AEL developed from that line of inquiry. Only later did I recognize that AI systems might need ideas from this work.
 
 The direction of origin matters: **AEL is my pre-existing work; AI is a later application, not its source.** The original AEL framework and its source publications remain distinct from the software in this repository.
 

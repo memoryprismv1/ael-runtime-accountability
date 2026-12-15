@@ -206,7 +206,8 @@ def revision_history(con, proposal_id: str, *, account: str | None = None,
 def decide_revision(con, proposal_id: str, decision: str, *, note: str = '',
                     account: str | None = None, project: str | None = None,
                     chat: str | None = None, actor_id: str | None = None,
-                    on_behalf_of_id: str | None = None) -> dict:
+                    on_behalf_of_id: str | None = None,
+                    authority_evidence: dict | None = None) -> dict:
     """Apply an explicit decision. Acceptance binds to the immutable proposal hash."""
     if decision not in {'accept', 'reject'}:
         raise ValueError("decision must be 'accept' or 'reject'")
@@ -223,7 +224,7 @@ def decide_revision(con, proposal_id: str, decision: str, *, note: str = '',
                      event_type='revision.accepted', provenance='user', authority='user_direct',
                      inference_kind='decision', truth_status='not_applicable',
                      source_ref=f"revision:{proposal_id}:{proposal['proposal_hash']}",
-                     actor_id=actor_id, on_behalf_of_id=on_behalf_of_id,
+                     actor_id=actor_id, on_behalf_of_id=on_behalf_of_id, authority_evidence=authority_evidence,
                      content=f"Participant approved structural delta {proposal_id} for expansion.",
                      metadata={'proposal_hash': proposal['proposal_hash'], 'artifact_id': proposal['artifact_id'],
                                'base_version': proposal['base_version'], 'decision_note': note})
@@ -245,7 +246,7 @@ def decide_revision(con, proposal_id: str, decision: str, *, note: str = '',
                  event_type='revision.rejected', provenance='user', authority='user_direct',
                  inference_kind='decision', truth_status='not_applicable',
                  source_ref=f"revision:{proposal_id}:{proposal['proposal_hash']}",
-                 actor_id=actor_id, on_behalf_of_id=on_behalf_of_id,
+                 actor_id=actor_id, on_behalf_of_id=on_behalf_of_id, authority_evidence=authority_evidence,
                  content=note or 'Participant rejected the proposed structural delta.',
                  metadata={'proposal_id': proposal_id, 'proposal_hash': proposal['proposal_hash'],
                            'artifact_id': proposal['artifact_id'], 'base_version': proposal['base_version']})

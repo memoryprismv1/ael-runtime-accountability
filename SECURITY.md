@@ -24,7 +24,7 @@ These are application-level safeguards, not a security boundary against a user o
 
 ## Public GitHub artifact exposure
 
-The `memoryprismv1/ael-runtime-accountability` repository is public. Its real-model workflow uploads an artifact named `ct-ab-audit-evidence` containing raw experiment logs and evidence. GitHub documents that Actions artifact endpoints are available to anyone with repository read access, and public resources can be accessed without authentication ([GitHub Actions artifacts API](https://docs.github.com/en/rest/actions/artifacts)).
+The `memoryprismv1/ael-runtime-accountability` repository is public. The real-model experiment workflow now lives in the separate, public [Q-Batch repository](https://github.com/memoryprismv1/q-batch-of-evidence); this repository's own CI runs only unit tests. When that workflow runs, it uploads an artifact named `ct-ab-audit-evidence` containing raw experiment logs and evidence. GitHub documents that Actions artifact endpoints are available to anyone with repository read access, and public resources can be accessed without authentication ([GitHub Actions artifacts API](https://docs.github.com/en/rest/actions/artifacts)).
 
 Therefore:
 
@@ -41,6 +41,7 @@ Therefore:
 - **Loopback is not a sandbox:** the local Ollama process and downloaded model are part of the trusted computing base. Another local process, host compromise, or network forwarding can cross assumptions that the runtime does not enforce.
 - **Generated code is not sandboxed by the tool interface:** the CT acceptance suite executes generated application code as the current runner user. The hosted workflow uses an ephemeral runner, but it is not a hardened OS sandbox.
 - **Filesystem checks do not stop a hostile concurrent local process:** path resolution and hashing protect against ordinary traversal and changed-source mistakes; they do not provide race-free isolation against another process that can modify the same workspace.
+- **Accountability records are plaintext too:** `accountability_json` stores owner IDs, audience lists and any host-supplied `authority_evidence`. Do not put secrets or bearer tokens in authority evidence; store a reference instead.
 - **Real inference remains unverified in this development environment:** AEL's Ollama adapter and interactive shell have mock-service tests, not a live local-model acceptance result.
 
 ## Operating rule

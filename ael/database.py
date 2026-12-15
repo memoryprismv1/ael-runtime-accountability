@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS events (
   metadata_json TEXT NOT NULL DEFAULT '{}',
   actor_id TEXT NOT NULL DEFAULT 'ael:actor:unattributed',
   on_behalf_of_id TEXT,
-  recorded_by_id TEXT NOT NULL DEFAULT 'ael:system:runtime'
+  recorded_by_id TEXT NOT NULL DEFAULT 'ael:system:runtime',
+  accountability_json TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS ix_events_scope ON events(account_id, project_id, chat_id, seq);
 CREATE INDEX IF NOT EXISTS ix_events_branch ON events(branch_id, seq);
@@ -240,6 +241,9 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
             ("actor_id", "TEXT NOT NULL DEFAULT 'ael:actor:unattributed'"),
             ("on_behalf_of_id", "TEXT"),
             ("recorded_by_id", "TEXT NOT NULL DEFAULT 'ael:system:runtime'"),
+            # Phase 1 accountability record. Legacy rows keep '{}' (not assessed);
+            # nothing is inferred retroactively about who owned an old decision.
+            ("accountability_json", "TEXT NOT NULL DEFAULT '{}'"),
         ],
         'memory_events': [
             ("actor_id", "TEXT NOT NULL DEFAULT 'ael:actor:unattributed'"),

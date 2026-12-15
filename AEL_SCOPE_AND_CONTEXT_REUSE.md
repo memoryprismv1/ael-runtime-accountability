@@ -49,6 +49,8 @@ The next design decision is whether AEL should instead preserve an attributed at
 
 This review does not erase the existing participant periods or change the merged code. The current implementation remains as-is until a separately tested change is made.
 
+**Resolved, 7 December 2026 (V2.9.0, Phase 1).** The author chose record-and-flag. Out-of-period actions are now preserved, attributed and flagged `outside_recorded_participation`, and kept out of the active model context. Unowned decisions are likewise recorded and flagged, never blocked. See [ACCOUNTABILITY.md](ACCOUNTABILITY.md).
+
 ## Supporting operations: complete the record, not police the process
 
 Memory review, memory disposition, revision decisions, checkpoints, branch actions, and other supporting operations can affect what AEL retains or presents.

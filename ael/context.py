@@ -6,6 +6,7 @@ import sqlite3
 from math import ceil
 from typing import Any
 from .ledger import scope_events
+from .accountability import is_outside_participation, OUTSIDE_PARTICIPATION_PROJECTION_STATUS
 from .branches import branch_statuses, branch_usage_statuses
 from .memory import list_memories
 from .config import now
@@ -31,7 +32,7 @@ def context_projection(con, *, account='default', project: str, chat: str, recen
     # of each named resource into the current model context.
     latest_context_versions: dict[str, int] = {}
     for event in events:
-        if event['event_type'] == 'context.intervened':
+        if event['event_type'] == 'context.intervened' and not is_outside_participation(event):
             meta = json.loads(event.get('metadata_json') or '{}')
             resource_id = meta.get('resource_id')
             if resource_id:
@@ -52,7 +53,12 @@ def context_projection(con, *, account='default', project: str, chat: str, recen
         superseded_revision_acceptance = (e['event_type'] == 'revision.accepted' and revision_state not in {'accepted_for_expansion', 'expanded'})
         resource_id = event_meta.get('resource_id') if e['event_type'] == 'context.intervened' else None
         superseded_context_intervention = bool(resource_id and latest_context_versions.get(resource_id) != e['seq'])
-        if superseded_context_intervention:
+        if is_outside_participation(e):
+            # Retention is not use: an action outside the recorded participation
+            # history stays in the record but does not steer the model.
+            e['projection_status'] = OUTSIDE_PARTICIPATION_PROJECTION_STATUS
+            excluded.append(e)
+        elif superseded_context_intervention:
             e['projection_status'] = 'superseded_context_version_retained_in_history'
             excluded.append(e)
         elif superseded_revision_acceptance:
