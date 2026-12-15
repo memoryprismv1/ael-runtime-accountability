@@ -9,7 +9,7 @@ from typing import Any
 from .config import new_id, now, UNKNOWN_USER_ACTOR_ID, UNKNOWN_ACTOR_ID, ASSISTANT_ACTOR_ID, SYSTEM_ACTOR_ID
 from .ledger import _ensure_actor
 from .ledger import append_event
-from .accountability import _validate_authority_evidence
+from .accountability import _validate_authority_evidence, membership_status
 from .context import hydrate_payload
 from .paths import read_workspace_artifact, WorkspaceArtifactError
 
@@ -218,9 +218,33 @@ def decide_revision(con, proposal_id: str, decision: str, *, note: str = '',
     authority_evidence = _validate_authority_evidence(authority_evidence)
     proposal = _get_revision(con, proposal_id, account=account, project=project, chat=chat)
     state = _revision_state(con, proposal_id)
+    resolved_actor = actor_id or UNKNOWN_USER_ACTOR_ID
+    _ensure_actor(con, account=proposal['account_id'], participant_id=resolved_actor)
+    outside_participation = membership_status(
+        con, account=proposal['account_id'], project=proposal['project_id'], chat=proposal['chat_id'],
+        actor_id=resolved_actor, event_type=f'revision.{decision}ed', metadata={},
+    ) == 'outside'
     if decision == 'accept':
         if state != 'proposed':
             raise ValueError(f'Cannot accept revision in state {state!r}; a fresh proposal is required')
+        if outside_participation:
+            _append_revision_event(con, proposal=proposal, event_type='revision.decision_attempted',
+                                   from_state=state, to_state=state, action_origin='user', note=note,
+                                   metadata={'requested_decision': decision, 'outside_recorded_participation': True,
+                                             'proposal_hash': proposal['proposal_hash']},
+                                   actor_id=resolved_actor, on_behalf_of_id=on_behalf_of_id)
+            append_event(con, account=proposal['account_id'], project=proposal['project_id'], chat=proposal['chat_id'],
+                         event_type='revision.accepted', provenance='user', authority='user_direct',
+                         inference_kind='decision', truth_status='not_applicable',
+                         source_ref=f"revision:{proposal_id}:{proposal['proposal_hash']}",
+                         actor_id=resolved_actor, on_behalf_of_id=on_behalf_of_id,
+                         authority_evidence=authority_evidence,
+                         content=f"Out-of-period participant attempted to approve structural delta {proposal_id}.",
+                         metadata={'proposal_id': proposal_id, 'proposal_hash': proposal['proposal_hash'],
+                                   'decision_attempted': True, 'decision_applied': False})
+            return {'proposal_id': proposal_id, 'state': state, 'decision_recorded': True,
+                    'decision_applied': False, 'reason': 'outside_recorded_participation',
+                    'next_action': 'an active participant must decide'}
         ev = _append_revision_event(con, proposal=proposal, event_type='revision.accepted', from_state=state,
                                     to_state='accepted_for_expansion', action_origin='user', note=note,
                                     metadata={'approved_proposal_hash': proposal['proposal_hash']},
@@ -239,6 +263,24 @@ def decide_revision(con, proposal_id: str, decision: str, *, note: str = '',
 
     if state not in {'proposed', 'accepted_for_expansion'}:
         raise ValueError(f'Cannot reject revision in state {state!r}')
+    if outside_participation:
+        _append_revision_event(con, proposal=proposal, event_type='revision.decision_attempted',
+                               from_state=state, to_state=state, action_origin='user', note=note,
+                               metadata={'requested_decision': decision, 'outside_recorded_participation': True,
+                                         'proposal_hash': proposal['proposal_hash']},
+                               actor_id=resolved_actor, on_behalf_of_id=on_behalf_of_id)
+        append_event(con, account=proposal['account_id'], project=proposal['project_id'], chat=proposal['chat_id'],
+                     event_type='revision.rejected', provenance='user', authority='user_direct',
+                     inference_kind='decision', truth_status='not_applicable',
+                     source_ref=f"revision:{proposal_id}:{proposal['proposal_hash']}",
+                     actor_id=resolved_actor, on_behalf_of_id=on_behalf_of_id,
+                     authority_evidence=authority_evidence,
+                     content=note or 'Out-of-period participant attempted to reject the proposed structural delta.',
+                     metadata={'proposal_id': proposal_id, 'proposal_hash': proposal['proposal_hash'],
+                               'decision_attempted': True, 'decision_applied': False})
+        return {'proposal_id': proposal_id, 'state': state, 'decision_recorded': True,
+                'decision_applied': False, 'reason': 'outside_recorded_participation',
+                'next_action': 'an active participant must decide'}
     if con.execute('SELECT 1 FROM revision_outputs WHERE proposal_id=?', (proposal_id,)).fetchone():
         raise ValueError('An expanded artifact already exists; create a new proposal to revise it')
     _append_revision_event(con, proposal=proposal, event_type='revision.rejected', from_state=state,
