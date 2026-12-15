@@ -2,6 +2,23 @@
 
 This is the chronological engineering record for changes to the AEL Runtime repository. It records implementation, rationale, verification, and remaining work. It is not a replacement for the author's AEL framework, source essays, or specifications.
 
+## 7 December 2026 — V2.9.0, Phase 1: bind decisions to accountable humans
+
+**Why:** The author's framing: AI cannot anticipate real-world consequences or pay for them, so AEL binds each consequential decision to a named human who cannot escape the future consequences clause. The deterrent works at decision time. AEL records and exposes; it does not police. The author settled the open design questions on 7 December 2026: record-and-flag for unowned decisions, receipts for every decision, any named participant may adopt a skill, pluggable signed-file anchor, and peer objections both shown before deciding and kept afterwards.
+
+**Changed:**
+
+- New `ael/accountability.py`. Every canonical event is assessed at append time. Decision events name a human owner (actor, or `on_behalf_of` human) and store an audience snapshot. Flags: `unowned_decision`, `outside_recorded_participation`, `authority_evidence_missing`. `accountability_report()` also derives `unratified_action`.
+- New append-only `events.accountability_json` column, migrated additively. Legacy rows stay `{}` and are not assessed retroactively.
+- The PR #32 membership gate is replaced by record-and-flag. Out-of-period events are excluded from active context. Out-of-period context interventions do not become active and do not advance the version chain. `branches.propose_branch` no longer pre-checks membership. Unregistered actors are still refused.
+- `append_event`, `decide_branch`, `reject_branch`, `decide_revision` and `record_context_intervention` accept `authority_evidence` (and `on_behalf_of_id` where it was missing).
+- CLI: new `accountability` command; `record`, `decide` and `revision decide` accept `--actor`, `--on-behalf-of` and `--authority-evidence`. `main()` accepts an argv list.
+- Docs: new `ACCOUNTABILITY.md`; README now opens with why AEL exists; scope, ledger-format, context-intervention, security, roadmap, design-alignment, version and test-report docs updated. Stale counts (57/90) corrected.
+
+**Verification:** 105 tests passed locally on Python 3.13 (two participation tests rewritten for the new behaviour, 15 new). The multi-agent fixture ran end to end; its accountability report shows 4 owned decisions by the named approver, a passive manager in every audience, and `authority_evidence_missing` on each decision because the fixture supplies no host evidence. GitHub CI has not run on this version.
+
+**Boundary:** Flags are evidence, not verdicts. The audience records presence, not reading or consent. Authority evidence is validated for shape, not truth; the host is responsible for it. Memory-review decisions in `memory_events` are not yet assessed (Phase 3). Decision briefs, presented-information receipts and peer objections are Phase 2.
+
 ## 7 November 2026 — Multi-user accountability and context intervention
 
 ### PR [#30](https://github.com/memoryprismv1/ael-runtime-accountability/pull/30): schema-v3 participant ledger

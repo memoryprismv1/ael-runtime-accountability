@@ -12,6 +12,7 @@ from .config import (
     UNKNOWN_USER_ACTOR_ID, UNKNOWN_EXTERNAL_ACTOR_ID,
     UNKNOWN_ACTOR_ID, ASSISTANT_ACTOR_ID, SYSTEM_ACTOR_ID,
 )
+from .accountability import assess_event, membership_status
 
 DEFAULT_ACTOR_BY_PROVENANCE = {
     'user': UNKNOWN_USER_ACTOR_ID,
@@ -118,38 +119,15 @@ def _assert_actor_is_active(
     con: sqlite3.Connection, *, account: str, project: str, chat: str,
     actor_id: str, event_type: str, metadata: dict | None = None,
 ) -> None:
-    """Require identified people/agents to be members when they act in a scope.
+    """Strict membership check, kept for callers that explicitly want refusal.
 
-    Reserved compatibility actors and system/service identities remain usable for
-    runtime bookkeeping. A participant may self-join; every other identified
-    action requires an already-active chat or matching workflow membership.
+    AEL's own append path no longer uses it: since Phase 1 an action outside the
+    recorded participation history is recorded and flagged
+    (``outside_recorded_participation``) instead of rejected, so the attempt
+    itself stays in the accountability record.
     """
-    row = con.execute(
-        'SELECT participant_type,identity_source FROM participants WHERE account_id=? AND participant_id=?',
-        (account, actor_id),
-    ).fetchone()
-    if not row:
-        raise ValueError(f'Actor is not registered: {actor_id}')
-    if actor_id in DEFAULT_ACTOR_BY_PROVENANCE.values():
-        return
-    if row['participant_type'] in {'system', 'service'} or row['identity_source'] == 'system':
-        return
-    metadata = metadata or {}
-    if event_type == 'participant.joined' and metadata.get('participant_id') == actor_id:
-        return
-    workflow_id = metadata.get('workflow_id')
-    active = con.execute(
-        """SELECT 1 FROM participation_periods
-           WHERE account_id=? AND project_id=? AND chat_id=?
-             AND (workflow_id IS NULL OR workflow_id=?)
-             AND participant_id=? AND effective_from_seq<=
-                 (SELECT COALESCE(MAX(seq),0)+1 FROM events)
-             AND (effective_until_seq IS NULL OR
-                  (SELECT COALESCE(MAX(seq),0)+1 FROM events)<effective_until_seq)
-           LIMIT 1""",
-        (account, project, chat, workflow_id, actor_id),
-    ).fetchone()
-    if not active:
+    if membership_status(con, account=account, project=project, chat=chat,
+                         actor_id=actor_id, event_type=event_type, metadata=metadata) == 'outside':
         raise ValueError(
             f'Actor is not an active participant in this scope: {actor_id}; '
             'join before acting or use an explicitly identified system/service actor.'
@@ -162,9 +140,16 @@ def append_event(
     inference_kind='unspecified', truth_status='unverified', source_ref=None,
     branch_id=None, strategy_key=None, metadata: dict | None = None,
     actor_id: str | None = None, on_behalf_of_id: str | None = None,
-    recorded_by_id: str = SYSTEM_ACTOR_ID, _commit: bool = True,
+    recorded_by_id: str = SYSTEM_ACTOR_ID, authority_evidence: dict | None = None,
+    _commit: bool = True,
 ) -> dict[str, Any]:
-    """Append an immutable event with explicit actor, authority and recorder identity."""
+    """Append an immutable event with explicit actor, authority and recorder identity.
+
+    Every event is assessed for accountability before it is written (see
+    ``ael.accountability``). Actions outside a recorded participation period are
+    recorded and flagged, not refused. ``authority_evidence`` is optional
+    host-supplied proof of authority, stored separately from the ``authority`` claim.
+    """
     if provenance not in VALID_PROVENANCE:
         raise ValueError(f'provenance must be one of {sorted(VALID_PROVENANCE)}')
     if authority not in VALID_AUTHORITIES:
@@ -176,10 +161,6 @@ def append_event(
 
     actor_id = actor_id or DEFAULT_ACTOR_BY_PROVENANCE[provenance]
     _ensure_actor(con, account=account, participant_id=actor_id)
-    _assert_actor_is_active(
-        con, account=account, project=project, chat=chat, actor_id=actor_id,
-        event_type=event_type, metadata=metadata,
-    )
     _ensure_actor(con, account=account, participant_id=recorded_by_id)
     if on_behalf_of_id:
         if not con.execute(
@@ -187,16 +168,23 @@ def append_event(
             (account, on_behalf_of_id)
         ).fetchone():
             raise ValueError(f'on_behalf_of_id is not registered: {on_behalf_of_id}')
+    accountability = assess_event(
+        con, account=account, project=project, chat=chat, event_type=event_type,
+        inference_kind=inference_kind, authority=authority, actor_id=actor_id,
+        on_behalf_of_id=on_behalf_of_id, metadata=metadata,
+        authority_evidence=authority_evidence,
+    )
 
     eid, ts = new_id('EV'), now()
     cur = con.execute(
         """INSERT INTO events(event_id,created_at,account_id,project_id,chat_id,event_type,
            provenance,authority,inference_kind,truth_status,source_ref,content,branch_id,
-           strategy_key,metadata_json,actor_id,on_behalf_of_id,recorded_by_id)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+           strategy_key,metadata_json,actor_id,on_behalf_of_id,recorded_by_id,accountability_json)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (eid, ts, account, project, chat, event_type, provenance, authority,
          inference_kind, truth_status, source_ref, content, branch_id, strategy_key,
-         json.dumps(metadata or {}, ensure_ascii=False), actor_id, on_behalf_of_id, recorded_by_id)
+         json.dumps(metadata or {}, ensure_ascii=False), actor_id, on_behalf_of_id, recorded_by_id,
+         json.dumps(accountability, ensure_ascii=False, sort_keys=True))
     )
     if _commit:
         con.commit()

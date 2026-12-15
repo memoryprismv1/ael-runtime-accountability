@@ -1,6 +1,9 @@
 # AEL Runtime — Next Steps / Handoff
 
-**Runtime feature baseline:** `c0fe725b8982165bb5d48d8835b7efad9e52af1b`  
+**Current version:** V2.9.0, Phase 1 accountability (7 December 2026). Local validation: 105 tests passed. Not yet pushed or run in CI. See [ACCOUNTABILITY.md](ACCOUNTABILITY.md).
+**Next:** Phase 2 (Inform). Decision briefs on every decision (options plus a worst plausible case at minimum; the full brief for material choices), presented-information receipts for every decision, social consequences in briefs, and peer objections shown before deciding and kept afterwards. The first skill to test is a decision-brief skill, with critical-thinking as the challenger.
+
+**Previous runtime feature baseline:** `c0fe725b8982165bb5d48d8835b7efad9e52af1b`  
 **Latest merged feature:** PR [#39](https://github.com/memoryprismv1/ael-runtime-accountability/pull/39), critical scope review and refinement of the actor-attribution portable skill.  
 **Current review item:** The critical scope review is complete; independent human/team adoption review remains pending. See [the review note](examples/team-skill/REVIEW_ACTOR_PROVENANCE_SKILL.md).  
 **Latest scope-review CI:** PR #39 run [#488](https://github.com/memoryprismv1/ael-runtime-accountability/actions/runs/42472677789), passed 90 tests on Python 3.11, 3.12 and 3.13.
@@ -33,7 +36,7 @@ Review whether AEL should record an attributed action attempt and flag its relat
 3. **Inspect the 14 shared top-level fields:** Three lessons now fit the same outer shape, but this remains a small sample. Identify which fields are genuinely universal and which should be optional or domain-specific.
 4. **Keep extraction manual:** Do not build an automatic extractor yet. First test human review and approval, including who may approve reuse and what happens when a candidate is revised or rejected.
 5. **Controlled context reuse:** Continue to examine how a new project can selectively reuse reviewed skills without importing whole conversations or project-sensitive information.
-6. **Attempt versus acceptance:** Review whether AEL should preserve and flag attributed action attempts outside a recorded participation period rather than reject them before an accountability record exists.
+6. **Attempt versus acceptance:** Resolved in V2.9.0. Out-of-period attempts are recorded and flagged `outside_recorded_participation`.
 7. **Supporting-operation evidence:** Review memory lifecycle, revision decisions and checkpoints for complete actor/source/version receipts. This is accountability coverage, not global workflow enforcement.
 8. **Host boundary:** The host/organisation remains responsible for authentication, access control and retrieval permissions. AEL records origins, choices and model-context use; it does not administer organisation permissions.
 

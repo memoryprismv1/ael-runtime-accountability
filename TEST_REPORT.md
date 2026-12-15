@@ -1,14 +1,38 @@
-# AEL Runtime Test Report — V2.8.1 prototype and multi-user/context extensions
+# AEL Runtime Test Report — V2.9.0 Phase 1 accountability
+
+**V2.9.0 local validation (7 December 2026):** **105 tests passed** on Python 3.13 in the development environment (90 existing, two of them rewritten for record-and-flag, plus 15 new accountability tests). The multi-agent fixture ran end to end, and the `accountability` CLI reported 4 owned decisions, 0 unowned and 0 out-of-period. GitHub CI has not yet run on V2.9.0; the history below covers earlier versions.
+
+## Phase 1 accountability coverage (`tests/test_accountability.py`)
+
+- A named human's decision records the owner, the claimed authority, host authority evidence, and an audience that includes a passive participant.
+- A decision with no host evidence is recorded with `authority_evidence: null` and flagged `authority_evidence_missing`.
+- A decision by a fallback identity, an AI agent acting alone, or the system path is recorded and flagged `unowned_decision` with a reason, and still takes effect (record, don't police).
+- An AI agent acting `on_behalf_of` a named human makes that human the owner.
+- An out-of-period decider is still the owner, is flagged `outside_recorded_participation`, and is absent from the audience; participants who left are absent too.
+- Non-decision events are assessed but carry no owner or audience; `inference_kind="decision"` counts as a decision.
+- Malformed authority evidence and unregistered actors are refused before anything is written.
+- `accountability_json` is covered by the append-only triggers.
+- The report counts decisions, owners and flags, and lists a `revision.expanded` whose acceptance had no owner as `unratified_action`.
+- The `accountability` CLI prints the report as JSON.
+- Legacy databases gain the column; old rows stay unassessed (`{}`) and are counted, not guessed.
+
+## Changed behaviour: participation (rewritten tests)
+
+- Actions by an identified actor before joining and after leaving are **recorded and flagged** `outside_recorded_participation`, not rejected. They stay in history and are excluded from active context with `outside_recorded_participation_retained_in_history`.
+- A pre-join branch proposal is recorded and flagged.
+- A context intervention from an unjoined actor is recorded and flagged, does not reach the model input, and does not advance the version chain. A stale expected previous hash is still rejected.
+- The strict `_assert_actor_is_active` helper still raises for hosts that want refusal.
+
 
 **Latest merged-feature CI:** PR [#37](https://github.com/memoryprismv1/ael-runtime-accountability/pull/37), run [#478](https://github.com/memoryprismv1/ael-runtime-accountability/actions/runs/42469697312), passed **90 tests on Python 3.11, 3.12 and 3.13**.  
 **Critical skill-review CI:** PR [#39](https://github.com/memoryprismv1/ael-runtime-accountability/pull/39), run [#488](https://github.com/memoryprismv1/ael-runtime-accountability/actions/runs/42472677789), passed **90 tests on each of Python 3.11, 3.12 and 3.13**. This run includes the narrowed candidate, explicit scope review and stronger assertions. The candidate remains pending independent human/team adoption review.
 
 **Prior merged baseline:** PR [#31](https://github.com/memoryprismv1/ael-runtime-accountability/pull/31), workflow run [#442](https://github.com/memoryprismv1/ael-runtime-accountability/actions/runs/42375531422), passed 82 tests on Python 3.11/3.12/3.13. PR [#30](https://github.com/memoryprismv1/ael-runtime-accountability/pull/30) introduced the schema-v3 participant registry and actor attribution. The 3 shared-logger tests and experiment/method/historical-analysis tests are in the separate [Q-Batch repository](https://github.com/memoryprismv1/q-batch-of-evidence), not this AEL suite.
 
-## New participant enforcement coverage
+## Participant enforcement coverage (V2.8.1, superseded by V2.9.0)
 
-- Identified human/AI actor is rejected before joining, accepted within an active period, and rejected after leaving.
-- A rejected pre-join branch proposal leaves no branch row behind.
+- *Historical:* the identified human/AI actor was rejected before joining, accepted within an active period, and rejected after leaving. V2.9.0 records and flags instead.
+- *Historical:* a rejected pre-join branch proposal left no branch row behind. V2.9.0 records and flags the proposal.
 - Existing half-open join/leave and re-entry semantics remain covered.
 - Membership remains distinct from approval permission; no role/capability authorization matrix is implemented yet.
 
@@ -16,7 +40,7 @@
 
 - A context intervention changes the provider-facing working context and its SHA-256 audit hash while the user/assistant message transcript remains unchanged.
 - Only the latest intervention for each resource ID is injected; prior versions remain in immutable history.
-- An unjoined actor cannot change context.
+- An unjoined actor cannot change the active context. V2.9.0 records the attempt and flags it.
 - A stale expected previous hash is rejected.
 - The intervention content and resource/version/source/actor metadata remain separate from the sidecar data sent to the model.
 
@@ -75,4 +99,4 @@ Ollama was **not installed in the development environment**. No real inference, 
 
 ## Remaining limits
 
-The canonical event append boundary enforces membership for explicitly identified human/AI actors; direct supporting-table paths such as memory lifecycle events and checkpoint creation still need an enforcement pass. Membership is not approval authority. External context intervention support is currently chat-scoped and requires a host adapter to supply trusted actor identity and source references. The conformance checker verifies structural scope, not semantic intent. The offline context counter is approximate. This is not the complete AEL runtime.
+The canonical event append path records and flags out-of-period actions for explicitly identified human/AI actors; direct supporting-table paths such as memory lifecycle events and checkpoint creation are not yet assessed (Phase 3). Membership is not approval authority. External context intervention support is currently chat-scoped and requires a host adapter to supply trusted actor identity and source references. The conformance checker verifies structural scope, not semantic intent. The offline context counter is approximate. This is not the complete AEL runtime.

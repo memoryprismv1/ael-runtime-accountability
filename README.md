@@ -1,8 +1,26 @@
-# AEL Runtime Prototype V2.8.1 — Local Chat + Conformance
+# AEL Runtime Prototype V2.9.0 — Phase 1 Accountability
 
 **Status:** Local implementation prototype. It tests selected AEL Runtime Accountability mechanisms; it is not the complete AEL runtime or a production specification.
 
 AEL and its source framework remain the user's work. This package tests implementation correspondence to the user's source documents; it does not replace them or claim authorship of the framework.
+
+## Why AEL exists
+
+AI cannot anticipate real-world consequences, and it cannot pay for them. AEL (Anticipated Enforcement Logic) shifts consequences back to people. Every consequential AI-assisted decision is bound to a named human who could see enough to weigh it, and who cannot later escape it.
+
+The deterrent works at decision time. Social animals weigh consequences, and how the group will respond, before they act. A person who knows a decision is permanently attributed to them does the same. Consequences come later and sit outside AEL. AEL makes the binding inescapable and the whole process auditable: who decided, from which options, with what in front of them, and who else was in the chain.
+
+AEL is an accountability mechanism. It records and exposes; it does not run workflows, administer permissions or police deliberation. See [`ACCOUNTABILITY.md`](ACCOUNTABILITY.md) and [`AEL_SCOPE_AND_CONTEXT_REUSE.md`](AEL_SCOPE_AND_CONTEXT_REUSE.md).
+
+## V2.9.0 addition: Phase 1 — bind decisions to accountable humans
+
+- **Decision events and owners.** Every canonical event is assessed when it is written. A decision event names its human owner (the actor, or the human an agent acts for). If none can be named, the decision is still recorded and flagged `unowned_decision`.
+- **Record, don't police.** The PR #32 membership gate no longer refuses out-of-period actions. They are recorded, attributed, flagged `outside_recorded_participation`, and kept out of the model's active context.
+- **Authority evidence.** Host-supplied evidence (`authority_evidence`) is stored separately from the self-declared `authority` label. Its absence on a decision is flagged `authority_evidence_missing`.
+- **Audience.** Each decision stores who was in the decision chain at that moment, including passive participants.
+- **Report.** `accountability_report()` and `python runtime.py accountability` list decisions, owners, audiences, every flag, and delegated actions with no owned human decision behind them (`unratified_action`).
+
+See [`ACCOUNTABILITY.md`](ACCOUNTABILITY.md).
 
 ## Public-review staging and ownership
 
@@ -33,7 +51,7 @@ See [`DELTA_FIRST_DELIVERY.md`](DELTA_FIRST_DELIVERY.md).
 ## Existing implemented primitives
 
 - Append-only event ledger with separate provenance, decision authority, inference kind, truth status, source reference, actor, represented principal and recorder.
-- Multi-user participant registry with organisation-issued or generated stable IDs, repeated participation periods, role/scope boundaries, participant-at-event reconstruction, and active-membership checks for canonical actions.
+- Multi-user participant registry with organisation-issued or generated stable IDs, repeated participation periods, role/scope boundaries, participant-at-event reconstruction, and out-of-period actions recorded and flagged rather than refused.
 - Active context as a disposable projection, distinct from full history; separately versioned external context interventions can change model input without rewriting chat messages.
 - Branch records with trade-offs; rejected output stays historical and is excluded from active context.
 - Pivot-with-reset and chat-identity transition hydration.
@@ -68,7 +86,7 @@ Run from this directory:
 python -m unittest discover -s tests -v
 ```
 
-**90 AEL tests** cover the runtime and mocked local bridge, including active-participant action boundaries and context interventions. The shared Q-Batch logger, experiment harnesses, methodology tests and historical-analysis tests now live and run in the separate [Q-Batch repository](https://github.com/memoryprismv1/q-batch-of-evidence). AEL tests establish local invariants and adapter serialization behaviour; they do not establish that the actual Ollama application or a local model is installed or that every AEL mechanism is complete. See [`TEST_REPORT.md`](TEST_REPORT.md) for the per-version CI result.
+**105 AEL tests** cover the runtime and mocked local bridge, including Phase 1 accountability, participation flags and context interventions. The shared Q-Batch logger, experiment harnesses, methodology tests and historical-analysis tests now live and run in the separate [Q-Batch repository](https://github.com/memoryprismv1/q-batch-of-evidence). AEL tests establish local invariants and adapter serialization behaviour; they do not establish that the actual Ollama application or a local model is installed or that every AEL mechanism is complete. See [`TEST_REPORT.md`](TEST_REPORT.md) for the per-version CI result.
 
 ## Quick start
 

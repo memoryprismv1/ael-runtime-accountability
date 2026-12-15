@@ -3,14 +3,17 @@ from __future__ import annotations
 import json
 import sqlite3
 from .config import now, VALID_USAGE_STATUSES, BRANCH_REUSE_STATUSES, ASSISTANT_ACTOR_ID
-from .ledger import append_event, _ensure_actor, _assert_actor_is_active
+from .ledger import append_event, _ensure_actor
+from .accountability import is_outside_participation
 
 def branch_statuses(con, account: str, project: str, chat: str) -> dict[str, str]:
     result: dict[str, str] = {}
-    rows = con.execute('''SELECT branch_id,event_type FROM events WHERE account_id=? AND project_id=? AND chat_id=?
+    rows = con.execute('''SELECT branch_id,event_type,accountability_json FROM events WHERE account_id=? AND project_id=? AND chat_id=?
       AND event_type IN ('branch.selected','branch.rejected','branch.completed') ORDER BY seq''',
       (account, project, chat)).fetchall()
     for row in rows:
+        if is_outside_participation(dict(row)):
+            continue
         target = row['branch_id']
         if not target:
             continue
@@ -22,9 +25,9 @@ def propose_branch(con, *, account='default', project: str, chat: str, branch_id
                    label: str, tradeoff: str, strategy_key: str, original_query: str | None = None,
                    actor_id: str | None = None) -> None:
     resolved_actor = actor_id or ASSISTANT_ACTOR_ID
+    # Phase 1: no membership pre-check. A proposal from outside the recorded
+    # participation history is kept and flagged by append_event, not refused.
     _ensure_actor(con, account=account, participant_id=resolved_actor)
-    _assert_actor_is_active(con, account=account, project=project, chat=chat,
-                            actor_id=resolved_actor, event_type='branch.proposed')
     _ensure_actor(con, account=account, participant_id='ael:system:runtime')
     if con.execute('SELECT 1 FROM branches WHERE branch_id=? AND account_id=? AND project_id=? AND chat_id=?',
                    (branch_id, account, project, chat)).fetchone():
@@ -47,7 +50,8 @@ def propose_branch(con, *, account='default', project: str, chat: str, branch_id
 
 def reject_branch(con, *, account='default', project: str, chat: str, branch_id: str,
                   note: str, strategy_failure: bool = False, threshold: int = 3,
-                  usage_status: str = 'not_pertinent_now', actor_id: str | None = None) -> dict:
+                  usage_status: str = 'not_pertinent_now', actor_id: str | None = None,
+                  on_behalf_of_id: str | None = None, authority_evidence: dict | None = None) -> dict:
     b = con.execute('''SELECT * FROM branches WHERE branch_id=? AND account_id=? AND project_id=? AND chat_id=?''',
                     (branch_id, account, project, chat)).fetchone()
     if not b:
@@ -57,6 +61,7 @@ def reject_branch(con, *, account='default', project: str, chat: str, branch_id:
     append_event(con, account=account, project=project, chat=chat, event_type='branch.rejected', provenance='user',
                  authority='user_direct', inference_kind='decision', truth_status='not_applicable',
                  content=note or 'User rejected this branch', branch_id=branch_id, actor_id=actor_id,
+                 on_behalf_of_id=on_behalf_of_id, authority_evidence=authority_evidence,
                  strategy_key=b['strategy_key'], metadata={'strategy_failure': strategy_failure, 'usage_status': usage_status})
     consecutive = 0
     if strategy_failure:
@@ -84,7 +89,8 @@ def reject_branch(con, *, account='default', project: str, chat: str, branch_id:
 def decide_branch(con, *, account='default', project: str, chat: str, branch_id: str,
                   status: str, note: str = '', decision_path: str = 'direct', strategy_failure=False,
                   threshold: int = 3, usage_status: str = 'not_pertinent_now',
-                  actor_id: str | None = None) -> dict | None:
+                  actor_id: str | None = None, on_behalf_of_id: str | None = None,
+                  authority_evidence: dict | None = None) -> dict | None:
     if status not in {'selected', 'rejected', 'completed'}:
         raise ValueError('status must be selected, rejected, or completed')
     if decision_path not in {'direct', 'accepted_recommendation', 'system'}:
@@ -95,21 +101,25 @@ def decide_branch(con, *, account='default', project: str, chat: str, branch_id:
         raise ValueError(f'Unknown branch {branch_id!r} for this account/project/chat')
     if status == 'rejected':
         return reject_branch(con, account=account, project=project, chat=chat, branch_id=branch_id,
-                             note=note, strategy_failure=strategy_failure, threshold=threshold, usage_status=usage_status, actor_id=actor_id)
+                             note=note, strategy_failure=strategy_failure, threshold=threshold, usage_status=usage_status, actor_id=actor_id,
+                             on_behalf_of_id=on_behalf_of_id, authority_evidence=authority_evidence)
     authority = 'user_direct' if decision_path == 'direct' else 'user_ratified_recommendation' if decision_path == 'accepted_recommendation' else 'system_process'
     append_event(con, account=account, project=project, chat=chat, event_type=f'branch.{status}', provenance='user' if decision_path != 'system' else 'system',
                  authority=authority, inference_kind='decision', truth_status='not_applicable', content=note or f'Branch {status}',
-                 branch_id=branch_id, strategy_key=b['strategy_key'], metadata={'decision_path': decision_path}, actor_id=actor_id)
+                 branch_id=branch_id, strategy_key=b['strategy_key'], metadata={'decision_path': decision_path}, actor_id=actor_id,
+                 on_behalf_of_id=on_behalf_of_id, authority_evidence=authority_evidence)
     return None
 
 
 
 def branch_usage_statuses(con, account: str, project: str, chat: str) -> dict[str, str]:
     """Current use label for rejected alternatives, derived from append-only events."""
-    rows = con.execute("""SELECT branch_id,metadata_json FROM events WHERE account_id=? AND project_id=? AND chat_id=?
+    rows = con.execute("""SELECT branch_id,metadata_json,accountability_json FROM events WHERE account_id=? AND project_id=? AND chat_id=?
       AND event_type='branch.rejected' ORDER BY seq""", (account, project, chat)).fetchall()
     result = {}
     for row in rows:
+        if is_outside_participation(dict(row)):
+            continue
         if row['branch_id']:
             meta = json.loads(row['metadata_json'] or '{}')
             result[row['branch_id']] = meta.get('usage_status', 'not_pertinent_now')
