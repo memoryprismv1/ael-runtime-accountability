@@ -150,6 +150,8 @@ class ParticipantLedgerTests(unittest.TestCase):
         proposed = next(e for e in runtime.scope_events(self.con, self.account, self.project, self.chat)
                         if e["event_type"] == "branch.proposed")
         self.assertIn(runtime.FLAG_OUTSIDE_PARTICIPATION, runtime.event_flags(proposed))
+        prompt_projection = runtime.hydrate_payload(self.con, account=self.account, project=self.project, chat=self.chat)
+        self.assertNotIn("prejoin-branch", [b["branch_id"] for b in prompt_projection["branches"]])
         runtime.join_participant(
             self.con, account=self.account, project=self.project, chat=self.chat,
             participant_id=person, role="participant", actor_id=runtime.SYSTEM_ACTOR_ID,
