@@ -186,6 +186,20 @@ class AccountabilityTests(unittest.TestCase):
             actor_id=self.agent,
         )
 
+    def test_out_of_period_branch_decision_does_not_change_projected_status(self):
+        self.branch("b-outside-decision")
+        outsider = self.human("outsider-branch", "Lee")
+        runtime.decide_branch(self.con, account=self.account, project=self.project, chat=self.chat,
+                              branch_id="b-outside-decision", status="rejected", actor_id=outsider,
+                              authority_evidence=EVIDENCE)
+        self.assertNotIn("b-outside-decision", runtime.branch_statuses(
+            self.con, self.account, self.project, self.chat))
+        self.assertNotIn("b-outside-decision", runtime.branch_usage_statuses(
+            self.con, self.account, self.project, self.chat))
+        payload = runtime.hydrate_payload(self.con, account=self.account, project=self.project, chat=self.chat)
+        self.assertEqual(payload["branch_statuses"].get("b-outside-decision"), None)
+        self.assertIn("b-outside-decision", [b["branch_id"] for b in payload["branches"]])
+
     def test_out_of_period_revision_decision_is_recorded_but_not_applied(self):
         self._revision("rev-outside")
         outsider = self.human("outsider-revision", "Lee")
